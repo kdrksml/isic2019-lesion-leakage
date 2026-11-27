@@ -1,7 +1,13 @@
 # Same-lesion leakage in ISIC 2019: a paired evaluation
 
-This repository accompanies the paper *Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion
-Classification: A Paired Evaluation on ISIC 2019*. It contains everything needed to check the reported results:
+Code and data for the paper
+
+> Kesimal, K.; Özcan, H. Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion
+> Classification: A Paired Evaluation on ISIC 2019. *Applied Sciences* **2026** (in press).
+
+The paper trains the same ten models under an image-level and a lesion-level split of the ISIC 2019 training set and
+scores both on the official ISIC 2019 test set. This repository contains everything needed to check the reported
+results:
 
 * patient-extended groups for all 25,331 ISIC 2019 training images and the matched image-level and lesion-level
   partitions,
@@ -19,11 +25,13 @@ pip install -r requirements.txt
 python analysis/check_splits.py           # integrity of the groups and partitions               (seconds)
 python analysis/paired_statistics.py      # all intervals, tests and subgroup analyses            (about 5 min)
 python analysis/sensitivity_analyses.py   # seed variance, class distribution, similarity and partition analyses (about 5 min)
+python analysis/reference_model_values.py # single-model values of the reference model quoted in the text (seconds)
 python analysis/verify_results.py         # recomputes the reported numbers from the predictions   (about 5 min)
 python analysis/make_figures.py           # figures of the paper into figures/                    (about 2 min)
 ```
 
-`verify_results.py` reads the outputs of the two statistics scripts, so it runs after them. It ends with a line such as
+The analysis scripts were tested with Python 3.12. `verify_results.py` reads the outputs of the two statistics
+scripts, so it runs after them. It ends with a line such as
 `355 checks, 355 passed, 0 failed` and writes every check with the reported
 and the recomputed value to `analysis/output/verification.csv`.
 
@@ -242,4 +250,17 @@ code under the MIT licence.
 
 ## Citation
 
-Citation details will be added after publication.
+If you use the groups, partitions, predictions or code, please cite the paper:
+
+```bibtex
+@article{kesimal2026leakage,
+  author  = {Kesimal, Kadir and {\"O}zcan, Hikmetcan},
+  title   = {Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion Classification:
+             A Paired Evaluation on {ISIC} 2019},
+  journal = {Applied Sciences},
+  year    = {2026},
+  note    = {In press}
+}
+```
+
+Volume, article number and DOI will be added on publication.
