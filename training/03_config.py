@@ -17,7 +17,7 @@ class Config:
     DROPOUT: float = 0.10
     DROP_PATH_RATE: float = 0.10        # tiny-model fine-tuning value of the Swin / ConvNeXt V2 recipes
     LABEL_SMOOTH: float = 0.10          # used by the shared recipe and the grid (not by the plain recipe)
-    FOCAL_GAMMA: float = 1.150476730017008     # focal logit-adjusted loss, values from preliminary experiments
+    FOCAL_GAMMA: float = 1.150476730017008     # focal logit-adjusted loss, values set during model development
     LA_TAU: float = 0.24798240002047486
     GLC_LOCAL_WEIGHT: float = 0.70      # weight of the supervised loss on the lesion-centred crop
     GLC_CONSISTENCY_WEIGHT: float = 0.25   # weight of the global→local distillation term

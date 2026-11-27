@@ -153,6 +153,25 @@ def seed_vars(T, names=NAMES):
     return (v1 if v1 is not None else v2), (v2 if v2 is not None else v1)
 
 
+def gap_var(Ti, To, prot, names=NAMES):
+    """Pooled within-model seed variance of the within-run gap, internal minus official score of the same network.
+    It includes the covariance of the two scores, which come from the same training run."""
+    num = den = 0.0
+    for run in names:
+        a, b = Ti[(prot, run)]["seeds"], To[(prot, run)]["seeds"]
+        if len(a) > 1:
+            g = np.array(a) - np.array(b)
+            num += np.var(g, ddof=1) * (len(g) - 1)
+            den += len(g) - 1
+    return num / den if den else None
+
+
+def gap_vars(Ti, To, names=NAMES):
+    """Gap variance per protocol; a protocol without replicates takes the value of the other protocol."""
+    v1, v2 = gap_var(Ti, To, "P1", names), gap_var(Ti, To, "P2", names)
+    return (v1 if v1 is not None else v2), (v2 if v2 is not None else v1)
+
+
 def summarise(per_model_pt, per_model_boot, seed_terms):
     pt = float(np.mean(per_model_pt))
     se = math.sqrt(float(np.var(np.mean(per_model_boot, 0), ddof=1)) + sum(seed_terms) / len(per_model_pt) ** 2)
@@ -167,7 +186,8 @@ def contrasts(metric=f1_from_cm, other="official", names=NAMES, scale_p1_sd=1.0,
     Ti, To = table(metric, "test", every), table(metric, other, every)
     vi1, vi2 = seed_vars(Ti, pool)
     vo1, vo2 = seed_vars(To, pool)
-    vi1, vo1 = vi1 * scale_p1_sd ** 2, vo1 * scale_p1_sd ** 2
+    vg1, vg2 = gap_vars(Ti, To, pool)
+    vi1, vo1, vg1 = vi1 * scale_p1_sd ** 2, vo1 * scale_p1_sd ** 2, vg1 * scale_p1_sd ** 2
     rows = {"infl": ([], [], []), "did": ([], [], []), "gain": ([], [], [])}
     per_model = {}
     for run in names:
@@ -176,7 +196,7 @@ def contrasts(metric=f1_from_cm, other="official", names=NAMES, scale_p1_sd=1.0,
         terms = {"infl": (i1["pt"] - i2["pt"], i1["boot"] - i2["boot"], vi1 / k1 + vi2 / k2),
                  "did": ((i1["pt"] - o1["pt"]) - (i2["pt"] - o2["pt"]),
                          (i1["boot"] - o1["boot"]) - (i2["boot"] - o2["boot"]),
-                         (vi1 + vo1) / min(k1, o1["k"]) + (vi2 + vo2) / min(k2, o2["k"])),
+                         vg1 / min(k1, o1["k"]) + vg2 / min(k2, o2["k"])),
                  "gain": (o1["pt"] - o2["pt"], o1["boot"] - o2["boot"], vo1 / o1["k"] + vo2 / o2["k"])}
         for key, (pt, bt, vs) in terms.items():
             rows[key][0].append(pt)
@@ -189,13 +209,8 @@ def contrasts(metric=f1_from_cm, other="official", names=NAMES, scale_p1_sd=1.0,
     res = {k: summarise(*v) for k, v in rows.items()}
     res["per_model"] = per_model
     res["seed_sd"] = {"P1_internal": math.sqrt(vi1), "P2_internal": math.sqrt(vi2),
-                      "P1_official": math.sqrt(vo1), "P2_official": math.sqrt(vo2)}
-    # share of the inflation not matched by an official gain: DiD / inflation = 1 - gain / inflation.
-    # Internal and official weights are independent and the seed terms enter separately, so the covariance is zero.
-    I, G = res["infl"]["estimate"], res["gain"]["estimate"]
-    share = 1 - G / I
-    se_share = math.sqrt(res["gain"]["se"] ** 2 / I ** 2 + G ** 2 * res["infl"]["se"] ** 2 / I ** 4)
-    res["share"] = {"estimate": share, "se": se_share, "ci": ci_norm(share, se_share)}
+                      "P1_official": math.sqrt(vo1), "P2_official": math.sqrt(vo2),
+                      "P1_gap": math.sqrt(vg1), "P2_gap": math.sqrt(vg2)}
     return res
 
 
@@ -205,15 +220,14 @@ def primary():
     OUT["primary"] = res
     print("H1 inflation", fmt(res["infl"]), "| H2 DiD", fmt(res["did"]))
     print("official gain", fmt(res["gain"]), "p =", f"{res['gain']['p']:.4f}")
-    print("share DiD/inflation", fmt(res["share"]))
     pos = [r for r in res["per_model"].values() if r["gain"] > 0]
     sig = [r for r in res["per_model"].values() if r["gain_ci"][0] > 0]
     print(f"models with positive official gain {len(pos)}, with CI above zero {len(sig)}")
     OUT["primary_counts"] = {"positive_gain": len(pos), "gain_ci_above_zero": len(sig)}
     for key in SOURCES:
         r = contrasts(other=key)
-        OUT[f"primary_{key}"] = {k: r[k] for k in ("did", "gain", "share")}
-        print(key, "DiD", fmt(r["did"]), "gain", fmt(r["gain"]), "share", fmt(r["share"]))
+        OUT[f"primary_{key}"] = {k: r[k] for k in ("did", "gain")}
+        print(key, "DiD", fmt(r["did"]), "gain", fmt(r["gain"]))
     # how large the image-level seed SD would have to be before the intervals reach zero
     for key in ("infl", "did"):
         lo, hi = 1.0, 200.0
@@ -240,56 +254,18 @@ def binary_rates():
         spec_mal = cm[np.ix_(ben, ben)].sum() / cm[ben].sum()
         return np.array([sens_mel, spec_mel, sens_mal, spec_mal])
 
+    # the reference model, ConvNeXtV2-T with GLC (seed 42 under P1, mean over its three seeds under P2)
+    ref = "B3_ConvNeXtV2T_GLC"
     out = {}
     for ts in ("test", "official"):
         for prot in ("P1", "P2"):
-            vals = [np.mean([rates(run_cms(r, prot, ts, s)[0]) for s in fd.seeds(r, prot)], 0) for r in NAMES]
-            out[f"{prot}_{ts}"] = dict(zip(["mel_sens", "mel_spec", "mal_sens", "mal_spec"], np.mean(vals, 0)))
+            vals = np.mean([rates(run_cms(ref, prot, ts, s)[0]) for s in fd.seeds(ref, prot)], 0)
+            out[f"{prot}_{ts}"] = dict(zip(["mel_sens", "mel_spec", "mal_sens", "mal_spec"], vals))
     OUT["binary_rates"] = out
     print("binary rates", {k: {m: round(v, 3) for m, v in d.items()} for k, d in out.items()})
 
 
-# ------------------------------------------------------------------ 3. institutions of the official test
-def institutions():
-    res = {}
-    off = OFFICIAL[OFFICIAL.scored & OFFICIAL.known_class]
-    for key, src in SOURCES.items():
-        sub = off[off.source == src]
-        res[key] = {"n": int(len(sub)), "lesions": int(sub.lesion_id_archive.nunique()),
-                    "class_share": (sub.label.value_counts(normalize=True).reindex(fd.CLASSES).fillna(0)).to_dict(),
-                    "sites": sub.anatom_site_general.fillna("unknown").value_counts(normalize=True).to_dict()}
-        for metric, name in ((f1_from_cm, "macro_f1"), (bacc_from_cm, "bacc")):
-            T = table(metric, key)
-            for prot in ("P1", "P2"):
-                res[key][f"{prot}_{name}"] = float(np.mean([T[(prot, r)]["pt"] for r in NAMES]))
-    # class recall of the lesion-level models per institution, and macro-F1 with the class mix exchanged
-    prev = {k: np.array([res[k]["class_share"][c] for c in fd.CLASSES]) for k in SOURCES}
-    for key in SOURCES:
-        other = [k for k in SOURCES if k != key][0]
-        recalls, f1_swapped = [], []
-        for r in NAMES:
-            for s in fd.seeds(r, "P2"):
-                cm = run_cms(r, "P2", key, s)[0]
-                recalls.append(np.diag(cm) / np.maximum(cm.sum(1), 1))
-                f1_swapped.append(float(prevalence_f1(cm, prev[other])))
-        res[key]["P2_recall"] = dict(zip(fd.CLASSES, np.mean(recalls, 0)))
-        res[key]["P2_macro_f1_with_other_class_mix"] = float(np.mean(f1_swapped))
-    # internal lesion-level test restricted to the matching training source
-    src_of = SPLITS.set_index("image").source
-    for key, src in (("official_bcn", "BCN20000"), ("official_vidir", "HAM10000")):
-        imgs = set(SPLITS.image[(SPLITS.p2_lesion_level == "test") & (SPLITS.source == src)])
-        T = table(f1_from_cm, "test", subset=imgs)
-        res[key]["P2_internal_same_source_macro_f1"] = float(np.mean([T[("P2", r)]["pt"] for r in NAMES]))
-        res[key]["P2_internal_same_source_n"] = len(imgs)
-    del src_of
-    OUT["institutions"] = res
-    for k, v in res.items():
-        print(k, {a: (round(b, 3) if isinstance(b, float) else b) for a, b in v.items() if not isinstance(b, dict)})
-        print("   classes", {c: round(x, 3) for c, x in v["class_share"].items()})
-        print("   P2 recall", {c: round(x, 2) for c, x in v["P2_recall"].items()})
-
-
-# ------------------------------------------------------------------ 4. common test images, class balance, placebo DiD
+# ------------------------------------------------------------------ 4. common test images, class balance, leakage-free DiD
 def common_images():
     common = SPLITS[(SPLITS.p1_image_level == "test") & (SPLITS.p2_lesion_level == "test")]
     n_same = fd.same_lesion_counts()
@@ -308,23 +284,19 @@ def common_images():
             d_pt = [T[("P1", r)]["pt"] - T[("P2", r)]["pt"] for r in NAMES]
             d_bt = [T[("P1", r)]["boot"] - T[("P2", r)]["boot"] for r in NAMES]
             v1, v2 = seed_vars(T)
-            r = summarise(d_pt, d_bt, [v1 / T[("P1", m)]["k"] + v2 / T[("P2", m)]["k"] for m in NAMES])
-            r["P1"] = float(np.mean([T[("P1", m)]["pt"] for m in NAMES]))
-            r["P2"] = float(np.mean([T[("P2", m)]["pt"] for m in NAMES]))
-            res[f"{name}_{mname}"] = r
-    # placebo DiD: the same contrast as H2 on the common images without leakage, where the protocols differ only in
-    # the grouping constraint. Accuracy and balanced accuracy, as macro-F1 is unstable on 390 images.
-    for mname, metric in (("acc", acc_from_cm), ("bacc", bacc_from_cm)):
+            res[f"{name}_{mname}"] = summarise(d_pt, d_bt, [v1 / T[("P1", m)]["k"] + v2 / T[("P2", m)]["k"] for m in NAMES])
+    # leakage-free DiD: the same contrast as H2 on the common images without leakage, where the protocols differ only in
+    # the grouping constraint. Macro-F1 is the least stable of the three metrics on these 390 images.
+    for mname, metric in (("acc", acc_from_cm), ("bacc", bacc_from_cm), ("macro_f1", f1_from_cm)):
         Ti, To = table(metric, "test", subset=clean), table(metric, "official")
-        vi1, vi2 = seed_vars(Ti)
-        vo1, vo2 = seed_vars(To)
+        vg1, vg2 = gap_vars(Ti, To)
         pts, bts, vs = [], [], []
         for m in NAMES:
             i1, i2, o1, o2 = Ti[("P1", m)], Ti[("P2", m)], To[("P1", m)], To[("P2", m)]
             pts.append((i1["pt"] - o1["pt"]) - (i2["pt"] - o2["pt"]))
             bts.append((i1["boot"] - o1["boot"]) - (i2["boot"] - o2["boot"]))
-            vs.append((vi1 + vo1) / min(i1["k"], o1["k"]) + (vi2 + vo2) / min(i2["k"], o2["k"]))
-        res[f"placebo_did_{mname}"] = summarise(pts, bts, vs)
+            vs.append(vg1 / min(i1["k"], o1["k"]) + vg2 / min(i2["k"], o2["k"]))
+        res[f"leakfree_did_{mname}"] = summarise(pts, bts, vs)
         # the same DiD on all internal test images, for comparison
         Ta = table(metric, "test")
         pts = [(Ta[("P1", m)]["pt"] - To[("P1", m)]["pt"]) - (Ta[("P2", m)]["pt"] - To[("P2", m)]["pt"]) for m in NAMES]
@@ -353,8 +325,10 @@ def nearest_neighbour():
         tr = np.where(SPLITS[col] == "train")[0]
         te = np.where(SPLITS[col] == "test")[0]
         S = e[te] @ e[tr].T
-        pred_all = y[tr][S.argmax(1)]
+        nn = S.argmax(1)
+        pred_all = y[tr][nn]
         same = g[te][:, None] == g[tr][None, :]
+        share_nn_same = float(same[np.arange(len(te)), nn].mean())
         S[same] = -2.0
         pred_excl = y[tr][S.argmax(1)]
         leaked = same.any(1)
@@ -362,7 +336,7 @@ def nearest_neighbour():
         res[prot] = {"all": f(pred_all, np.ones(len(te), bool)), "excluding_same_lesion": f(pred_excl, np.ones(len(te), bool)),
                      "leaked_all": f(pred_all, leaked) if leaked.any() else None,
                      "leaked_excluding_same_lesion": f(pred_excl, leaked) if leaked.any() else None,
-                     "n_leaked": int(leaked.sum())}
+                     "n_leaked": int(leaked.sum()), "share_nearest_same_group": share_nn_same}
     OUT["nearest_neighbour"] = res
     print("1-NN", res)
 
@@ -533,7 +507,6 @@ def cv_folds():
 if __name__ == "__main__":
     primary()
     binary_rates()
-    institutions()
     common_images()
     nearest_neighbour()
     links_and_labels()

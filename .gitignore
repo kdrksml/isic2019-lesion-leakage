@@ -6,3 +6,5 @@ results_smoke/
 *.pt
 analysis/statistics_results.json
 analysis/output/
+analysis/sensitivity_results.json
+analysis/reference_model_values.json

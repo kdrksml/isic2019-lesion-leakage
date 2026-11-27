@@ -16,13 +16,15 @@ CPU from the files here.
 
 ```bash
 pip install -r requirements.txt
-python analysis/check_splits.py      # integrity of the groups and partitions               (seconds)
-python analysis/verify_results.py    # recomputes the reported numbers from the predictions   (about 5 min)
-python analysis/paired_statistics.py        # all intervals, tests and subgroup analyses            (about 5 min)
-python analysis/make_figures.py      # figures of the paper into figures/                    (about 2 min)
+python analysis/check_splits.py           # integrity of the groups and partitions               (seconds)
+python analysis/paired_statistics.py      # all intervals, tests and subgroup analyses            (about 5 min)
+python analysis/sensitivity_analyses.py   # seed variance, class distribution, similarity and partition analyses (about 5 min)
+python analysis/verify_results.py         # recomputes the reported numbers from the predictions   (about 5 min)
+python analysis/make_figures.py           # figures of the paper into figures/                    (about 2 min)
 ```
 
-`verify_results.py` ends with a line such as `261 checks, 261 passed, 0 failed` and writes every check with the reported
+`verify_results.py` reads the outputs of the two statistics scripts, so it runs after them. It ends with a line such as
+`355 checks, 355 passed, 0 failed` and writes every check with the reported
 and the recomputed value to `analysis/output/verification.csv`.
 
 ## Study design in brief
@@ -32,7 +34,7 @@ over patient-extended groups (P2). Both splits have partitions of 17,731, 2533 a
 differ by at most one image per class and partition. Under P1, 2926 of the 5067 test images (57.7%) have a photograph of
 the same group in training, and 2910 (57.4%) a photograph of the same lesion. Under P2, none has. The same ten model
 configurations are trained on both splits and evaluated on the internal test partition of their split and on the same
-5920 scored images of the official ISIC 2019 test set, in which no same-lesion overlap with training was found. Inflation compares the two internal estimates, the gap compares
+5920 scored images of the official ISIC 2019 test set, in which no same-lesion overlap with training was detected. Inflation compares the two internal estimates, the gap compares
 each internal estimate with its official result and the difference-in-differences (DiD) compares the two gaps.
 
 ## Repository layout
@@ -132,18 +134,24 @@ timm models `resnet50.a1_in1k`, `tf_efficientnetv2_s.in21k_ft_in1k`, `vit_small_
 | Leaked share by class | `resources/leakage_by_class.csv` |
 | Macro-F1, balanced accuracy, accuracy, AUROC and sensitivities of every run | `analysis/verify_results.py`, `results/evaluation_long.csv` |
 | Inflation and DiD per model and on average, with 95% intervals | `analysis/verify_results.py`, `analysis/paired_statistics.py` |
-| Sensitivity analyses: baselines only, each institution, best-validation checkpoints, tripled seed SD, 384-px network | `analysis/verify_results.py` |
+| Sensitivity analyses: baselines only, ablation models only, each institution, best-validation checkpoints, tripled seed SD, 384-px network | `analysis/verify_results.py` |
+| Seed variance of the internal score, the official score and their gap, least favourable seed correlation, seed 42 under both splits | `analysis/sensitivity_analyses.py` |
+| Contrasts after rescaling to a common class distribution, and without the official images most similar to training | `analysis/sensitivity_analyses.py` |
+| Images and groups of every partition, exposure to model development, groups with more than one diagnosis | `analysis/sensitivity_analyses.py` |
+| Similarity screen of the official test set, variation of the contrasts across cross-validation folds | `analysis/sensitivity_analyses.py` |
+| Performance levels of the reference model quoted in the text, Figures 4b and 5a | `analysis/reference_model_values.py`, `analysis/make_figures.py` |
 | Official-test gain with its interval, seed break-even | `analysis/paired_statistics.py` |
-| Placebo DiD and protocol comparison on the 1004 common test images, class-standardised accuracy | `analysis/paired_statistics.py` |
+| Leakage-free DiD and protocol comparison on the 1004 common test images, class-standardised accuracy | `analysis/paired_statistics.py` |
 | Accuracy by number of same-group training images | `analysis/paired_statistics.py` |
-| Melanoma and malignant sensitivity and specificity | `analysis/verify_results.py`, `analysis/paired_statistics.py` |
-| Institutions of the official test, class-mix exchange | `analysis/paired_statistics.py` |
+| Melanoma and malignant sensitivity and specificity of the reference model | `analysis/verify_results.py`, `analysis/paired_statistics.py` |
 | Cross-validation folds and their results | `analysis/check_splits.py`, `analysis/verify_results.py` |
 | Patient links, conflicting labels of identical files | `analysis/paired_statistics.py` |
 | Rank agreement, validation dynamics, checkpoint comparison, lesion-aggregated predictions | `analysis/verify_results.py` |
 | Near-duplicate review | `resources/neardup_adjudication.csv`, `audit/` |
+| Nearest-neighbour classifier, removal of the lesion-level test images most similar to training, similarity of same-group photographs | `analysis/paired_statistics.py` with the features of `tools/leakage_probe.py` |
 
-`analysis/paired_statistics.py` writes all quantities to `analysis/statistics_results.json`. The nearest-neighbour analysis and
+`analysis/paired_statistics.py` writes its quantities to `analysis/statistics_results.json` and
+`analysis/sensitivity_analyses.py` to `analysis/sensitivity_results.json`. The nearest-neighbour analysis and
 the near-duplicate sensitivity analysis also need the frozen ResNet-50 features of the training images, which
 `tools/leakage_probe.py` computes from the ISIC 2019 images into `_local_cache/`. Without them these two analyses are
 skipped.
@@ -154,8 +162,11 @@ Confidence intervals use a cluster bootstrap over the groups with B = 2000 repli
 multinomial weight vector over all groups and applies it to both internal test partitions, which share images. Official test
 images are resampled independently by ISIC Archive lesion. The same replicate weights are used for every model, seed
 and split, and the generator seeds are fixed, so the intervals are reproduced exactly. Training-seed variance, pooled
-within models, is added to the bootstrap variance, and normal-theory 95% intervals are reported. The image-level models
-have one seed each, so their seed variance is set equal to that of the lesion-level models.
+within models, is added to the bootstrap variance, and normal-theory 95% intervals are reported. For the DiD, the internal
+and the official score of a network come from the same training run, so the seed variance is that of their within-run
+gap, which includes the covariance of the two scores. The image-level models have one seed each, so their seed variances
+are set equal to those of the lesion-level models. The intervals are conditional on the partition draw, and the
+variation between draws is shown by the cross-validation of one model.
 
 ## Retraining
 

@@ -90,13 +90,13 @@ def fig_design(out):
 
         node(x1, mid, "ISIC 2019\nTraining Archive", f"{num(len(sp))} Images\n{len(fd.CLASSES)} Classes", *teal)
         node(x2, top, "P1 Image-Level\nPartition", f"70 / 10 / 20\n{p1_leak:.1f}% Leaked", *p1)
-        node(x2, bot, "P2 Lesion-Level\nPartition", "70 / 10 / 20\n0.0% Leaked", *p2)
+        node(x2, bot, "P2 Lesion-Level\nPartition", "70 / 10 / 20\nNo Overlap by Design", *p2)
         node(x3, top, "P1 Model\nTraining", f"{n_models} Networks\n{epochs} Epochs", *gray)
         node(x3, bot, "P2 Model\nTraining", f"{n_models} Networks\n{epochs} Epochs", *gray)
         node(x4, top, "P1 Internal\nEvaluation", f"{num(n_test)} Test Images", *p1)
         node(x4, mid, "Official Test\nEvaluation", f"{num(n_off)} Held-Out Images", *off)
         node(x4, bot, "P2 Internal\nEvaluation", f"{num(n_test)} Test Images", *p2)
-        node(x5, mid, "Paired Benchmark\nContrasts", "Inflation · Gap · DiD", *ev)
+        node(x5, mid, "Paired Benchmark\nContrasts", "Inflation, Gap, DiD", *ev)
 
         e = bw / 2
         fork = (x1 + e + x2 - e) / 2

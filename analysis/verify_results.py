@@ -155,43 +155,35 @@ def part2():
                   "R3_ViTS16": (0.205, 0.154, 0.257, 0.189, 0.126, 0.252),
                   "R4_SwinV2T": (0.190, 0.145, 0.235, 0.152, 0.098, 0.206),
                   "R5_ConvNeXtV2T": (0.213, 0.167, 0.259, 0.182, 0.126, 0.239),
-                  "R6_MaxViTT": (0.205, 0.159, 0.252, 0.200, 0.139, 0.261),
+                  "R6_MaxViTT": (0.205, 0.159, 0.252, 0.200, 0.140, 0.261),
                   "B1_SwinV2T": (0.199, 0.155, 0.243, 0.186, 0.134, 0.239),
                   "B1c_ConvNeXtV2T": (0.192, 0.151, 0.234, 0.152, 0.101, 0.203),
                   "B2_SwinV2T_GLC": (0.207, 0.163, 0.251, 0.192, 0.139, 0.245),
-                  "B3_ConvNeXtV2T_GLC": (0.204, 0.162, 0.246, 0.182, 0.130, 0.234),
+                  "B3_ConvNeXtV2T_GLC": (0.204, 0.162, 0.246, 0.182, 0.130, 0.233),
                   "C2_ConvNeXtV2T_384_GLC2": (0.206, 0.163, 0.250, 0.178, 0.124, 0.232)}
     for _, r in tab.iterrows():
         for k, col in enumerate(("P1_test", "P2_test", "P1_official", "P2_official")):
-            check(f"Table 5 {r.run} {col}", printed[r.run][k], r[col])
+            check(f"Table 4 {r.run} {col}", printed[r.run][k], r[col])
     per = per_model_ci(ALL11)
     for run, vals in ci_printed.items():
         for k, key in enumerate(("infl", "infl_lo", "infl_hi", "did", "did_lo", "did_hi")):
-            check(f"Table 5 {run} {key}", vals[k], per[run][key])
+            check(f"Table 4 {run} {key}", vals[k], per[run][key])
 
-    # Table 6
+    # Table 5
     for label, names, other, scale, best, pv in (
-            ("primary", NAMES, "official", 1, False, (0.197, 0.164, 0.230, 0.179, 0.143, 0.215)),
-            ("six baselines", NAMES[:6], "official", 1, False, (0.194, 0.159, 0.230, 0.179, 0.139, 0.219)),
+            ("primary", NAMES, "official", 1, False, (0.197, 0.164, 0.230, 0.179, 0.142, 0.215)),
+            ("six baselines", NAMES[:6], "official", 1, False, (0.194, 0.159, 0.230, 0.179, 0.138, 0.220)),
+            ("four ablation models", NAMES[6:], "official", 1, False, (0.201, 0.165, 0.236, 0.178, 0.138, 0.217)),
             ("Barcelona", NAMES, "official_bcn", 1, False, (0.197, 0.164, 0.230, 0.177, 0.137, 0.217)),
             ("ViDIR", NAMES, "official_vidir", 1, False, (0.197, 0.164, 0.230, 0.196, 0.158, 0.234)),
-            ("seed SD tripled", NAMES, "official", 3, False, (0.197, 0.160, 0.233, 0.179, 0.136, 0.222)),
+            ("seed SD tripled", NAMES, "official", 3, False, (0.197, 0.160, 0.233, 0.179, 0.135, 0.223)),
             ("eleven networks", ALL11, "official", 1, False, (0.198, 0.165, 0.231, 0.179, 0.142, 0.215)),
             ("best-validation checkpoints", NAMES, "official", 1, True, (0.192, 0.158, 0.226, 0.173, 0.136, 0.209))):
         r = contrasts_variant(names, other, scale, best)
         got = (r["infl"]["estimate"], *r["infl"]["ci"], r["did"]["estimate"], *r["did"]["ci"])
         for k in range(6):
-            check(f"Table 6 {label} [{k}]", pv[k], got[k])
+            check(f"Table 5 {label} [{k}]", pv[k], got[k])
 
-    # Table 7 means and text
-    t7 = {"macro_f1": (0.823, 0.626, 0.584, 0.566), "bacc": (0.811, 0.609, 0.558, 0.543),
-          "accuracy": (0.878, 0.776, 0.715, 0.709), "macro_auc": (0.979, 0.940, 0.908, 0.904),
-          "mel_sensitivity": (0.792, 0.625, 0.676, 0.664), "malignant_sensitivity": (0.858, 0.746, 0.786, 0.779)}
-    for col, vals in t7.items():
-        got = [ev_mean(p, ts, col)[0] for p, ts in (("image", "test"), ("lesion", "test"), ("image", "official"),
-                                                    ("lesion", "official"))]
-        for k in range(4):
-            check(f"Table 7 {col} [{k}]", vals[k], got[k])
     inf = [ev_mean("image", "test", "macro_f1")[1][i] - ev_mean("lesion", "test", "macro_f1")[1][i] for i in range(10)]
     check("inflation range low", 0.155, min(inf))
     check("inflation range high", 0.213, max(inf))
@@ -199,20 +191,18 @@ def part2():
     check("P2 official macro-F1 low", 0.51, min(p2off), 2)
     check("P2 official macro-F1 high", 0.59, max(p2off), 2)
     a1, a2 = ev_mean("image", "test_lesion_agg", "macro_f1")[0], ev_mean("lesion", "test_lesion_agg", "macro_f1")[0]
-    check("lesion-aggregated P1", 0.829, a1)
-    check("lesion-aggregated P2", 0.662, a2)
     check("lesion-aggregated inflation", 0.166, a1 - a2)
-    # balanced accuracy on leaked / non-leaked P1 test images
-    lk = set(leaked)
-    b_l, b_u = [], []
-    for r in NAMES:
-        d = fd.predictions(r, "P1", "test")
-        for sub, out in ((d[d.image.isin(lk)], b_l), (d[~d.image.isin(lk)], b_u)):
-            cm = np.zeros((8, 8))
-            np.add.at(cm, (sub.y_true.values, sub.y_pred.values), 1)
-            out.append(ra.bacc_from_cm(cm))
-    check("BACC leaked P1 test", 0.858, np.mean(b_l))
-    check("BACC non-leaked P1 test", 0.669, np.mean(b_u))
+    # performance levels quoted in the text: the reference model, ConvNeXtV2-T with GLC
+    import reference_model_values as rmv
+    rmv.main()
+    import json
+    R = json.loads((Path(__file__).resolve().parent / "reference_model_values.json").read_text(encoding="utf-8"))
+    for key, v in (("bacc_p1_leaked", 0.910), ("bacc_p1_not_leaked", 0.673), ("bacc_p2_test", 0.651),
+                   ("common_acc_P1_leaked", 0.919), ("common_acc_P2_leaked", 0.723),
+                   ("common_acc_P1_not_leaked", 0.877), ("common_acc_P2_not_leaked", 0.887)):
+        check(f"reference model {key}", v, R[key])
+    for key, v in (("0", 0.804), ("\u22654", 0.953)):
+        check(f"reference model standardised accuracy, {key} same-group images", v, R["dose_standardised_accuracy"][key])
     # rank agreement
     tabm = tab.set_index("run")
     for label, names, prot, tv, pv in (("six baselines P1", NAMES[:6], "P1", 0.87, 0.017),
@@ -222,12 +212,10 @@ def part2():
         t, p = stats.kendalltau(tabm.loc[names, f"{prot}_test"], tabm.loc[names, f"{prot}_official"])
         check(f"Kendall tau {label}", tv, t, 2)
         check(f"Kendall p {label}", pv, p, 3)
-    # validation dynamics of the 256-px ablation models
-    for prot, (v5, v30) in (("lesion", (0.615, 0.611)), ("image", (0.761, 0.857))):
-        h = [pd.read_csv(fd.RUNS / prot / r / s / "history.csv").set_index("epoch").val_macro_f1
-             for r in NAMES[6:] for s in ("seed42",)]
-        check(f"validation macro-F1 epoch 5 {prot}", v5, np.mean([x.loc[5] for x in h]))
-        check(f"validation macro-F1 epoch 30 {prot}", v30, np.mean([x.loc[30] for x in h]))
+    # validation dynamics of the reference model, seed 42
+    for prot, (v5, v30) in (("P2", (0.598, 0.605)), ("P1", (0.755, 0.851))):
+        check(f"validation macro-F1 epoch 5 {prot}", v5, R[f"val_macro_f1_{prot}"]["5"])
+        check(f"validation macro-F1 epoch 30 {prot}", v30, R[f"val_macro_f1_{prot}"]["30"])
     # best-validation versus final weights, lesion-level runs
     shared = [r for r in NAMES[6:]] + [fd.EXPLORATORY[0]]
     di, do, better = [], [], 0
@@ -321,9 +309,90 @@ def cv_checks():
     check("CV fold 0 among two largest lesion gaps", 1, float(sorted(gap2, reverse=True).index(gap2[0]) < 2), 0)
 
 
+def part3():
+    """Sensitivity analyses written by sensitivity_analyses.py and statistics_results.json."""
+    import json
+    here = Path(__file__).resolve().parent
+    if not (here / "sensitivity_results.json").exists():
+        RESULTS.append((False, "run analysis/sensitivity_analyses.py first", None, None))
+        return
+    S = json.loads((here / "sensitivity_results.json").read_text(encoding="utf-8"))
+    P = json.loads((here / "statistics_results.json").read_text(encoding="utf-8"))
+
+    def est_ci(label, printed, r):
+        for k, v in enumerate((r["estimate"], *r["ci"])):
+            check(f"{label} [{k}]", printed[k], v)
+
+    sv = S["seed_variance"]
+    for key, v in (("sd_internal", 0.009), ("sd_official", 0.010), ("sd_gap", 0.014), ("sd_gap_if_independent", 0.013),
+                   ("sd_gap_least_favourable", 0.019)):
+        check(f"seed {key}", v, sv[key])
+    check("seed correlation internal and official", -0.15, sv["correlation"], 2)
+    check("degrees of freedom of the seed variance", 12, sv["df"], 0)
+    est_ci("Table 5 least favourable seed correlation, DiD", (0.179, 0.141, 0.216), sv["did_least_favourable"])
+    est_ci("Table 5 seed 42 under both splits, inflation", (0.195, 0.161, 0.229), S["subsets"]["seed42_both"]["infl"])
+    est_ci("Table 5 seed 42 under both splits, DiD", (0.176, 0.138, 0.213), S["subsets"]["seed42_both"]["did"])
+    for name, infl, did_ in (("official_test", (0.195, 0.160, 0.229), (0.177, 0.139, 0.214)),
+                             ("internal_test", (0.197, 0.163, 0.230), (0.179, 0.142, 0.216)),
+                             ("uniform", (0.209, 0.167, 0.251), (0.191, 0.146, 0.237))):
+        est_ci(f"Table 5 class distribution of {name}, inflation", infl, S["class_distribution"][name]["infl"])
+        est_ci(f"Table 5 class distribution of {name}, DiD", did_, S["class_distribution"][name]["did"])
+        check(f"class distribution of {name}, official difference", 0.018, S["class_distribution"][name]["gain"]["estimate"])
+    o = S["official_similarity"]
+    check("official images with similarity of at least 0.95", 196, o["similarity_ge_0.95"]["removed"], 0)
+    check("official difference without them", 0.018, o["similarity_ge_0.95"]["gain"]["estimate"])
+    est_ci("DiD without them", (0.178, 0.142, 0.215), o["similarity_ge_0.95"]["did"])
+    for key, g, d in (("most_similar_10pct", 0.018, 0.179), ("most_similar_25pct", 0.016, 0.181),
+                      ("most_similar_50pct", 0.015, 0.182)):
+        check(f"official difference without the {key}", g, o[key]["gain"]["estimate"])
+        check(f"DiD without the {key}", d, o[key]["did"]["estimate"])
+    t = S["partitions"]
+    for key, im, gr in (("image_level_train", 17731, 10951), ("image_level_val", 2533, 2280), ("image_level_test", 5067, 4190),
+                        ("lesion_level_train", 17731, 9706), ("lesion_level_val", 2533, 1387), ("lesion_level_test", 5067, 2772)):
+        check(f"Table 2 {key} images", im, t[key]["images"], 0)
+        check(f"Table 2 {key} groups", gr, t[key]["groups"], 0)
+    check("Table 2 image-level validation images with a group in training", 1444, t["image_level_val"]["images_with_group_in_train"], 0)
+    check("Table 2 image-level test images with a group in training", 2926, t["image_level_test"]["images_with_group_in_train"], 0)
+    check("more training groups under image-level splitting, %", 12.8, t["training_groups_image_over_lesion_pct"], 1)
+    e = t["lesion_level_test_exposure"]
+    check("lesion-level test images that were used in model development", 1493,
+          e["were_validation_images"] + e["were_test_images"], 0)
+    check("lesion-level test groups holding such images", 1166, e["groups_holding_such_images"], 0)
+    m = t["groups_with_more_than_one_diagnosis"]
+    for key, v in (("groups", 16), ("images", 44), ("formed_by_patient_links", 15), ("in_lesion_level_test", 5),
+                   ("images_in_lesion_level_test", 12)):
+        check(f"groups with more than one diagnosis, {key}", v, m[key], 0)
+    check("group-aggregated difference without these groups", 0.166, S["group_aggregated"]["without_mixed_groups"]["difference"])
+    cv = S["cross_validation"]
+    for key, lo, hi in (("inflation", 0.169, 0.232), ("did", 0.150, 0.249)):
+        check(f"cross-validation {key} minimum", lo, cv[key]["min"])
+        check(f"cross-validation {key} maximum", hi, cv[key]["max"])
+    lo, hi = cv["swinv2t_did_ci_in_main_analysis"]
+    check("SE of the SwinV2-T DiD in the main analysis", 0.028, (hi - lo) / 3.92)
+    sc = S["official_screen"]
+    check("highest similarity of an official image", 0.979, sc["highest_similarity"])
+    for thr, v in (("0.97", 2), ("0.96", 38), ("0.95", 196), ("0.93", 900)):
+        check(f"official eight-class images with similarity of at least {thr}", v, sc[f"eight_class_images_ge_{thr}"], 0)
+    c = P["common_images"]
+    for key, v in (("leakfree_did_acc", (-0.010, -0.024, 0.004)), ("leakfree_did_bacc", (-0.059, -0.125, 0.008)),
+                   ("leakfree_did_macro_f1", (-0.051, -0.112, 0.011))):
+        est_ci(key, v, c[key])
+    check("break-even factor of the image-level seed SD, DiD", 20, P["break_even_sd_factor_did"], 0)
+    # Table 6, specificities of the reference model
+    br = P["binary_rates"]
+    for key, vals in (("mel_spec", (0.973, 0.942, 0.928, 0.930)), ("mal_spec", (0.947, 0.893, 0.833, 0.833))):
+        for v, cell in zip(vals, ("P1_test", "P2_test", "P1_official", "P2_official")):
+            check(f"Table 6 reference model {key} {cell}", v, br[cell][key])
+    # Table 1, row of this study: the reference model, ConvNeXtV2-T with GLC
+    for prot, ts, acc, mf1 in (("image", "test", 89.5, 0.850), ("lesion", "test", 78.6, 0.647),
+                               ("image", "official", 72.2, 0.616), ("lesion", "official", 71.5, 0.594)):
+        check(f"Table 1 this study, {prot} {ts} accuracy %", acc, 100 * ev_mean(prot, ts, "accuracy", names=["B3_ConvNeXtV2T_GLC"])[0], 1)
+        check(f"Table 1 this study, {prot} {ts} macro-F1", mf1, ev_mean(prot, ts, "macro_f1", names=["B3_ConvNeXtV2T_GLC"])[0])
+
 if __name__ == "__main__":
     part1()
     part2()
+    part3()
     out = Path(__file__).resolve().parent / "output"
     out.mkdir(exist_ok=True)
     pd.DataFrame(RESULTS, columns=["passed", "quantity", "reported", "recomputed"]).to_csv(

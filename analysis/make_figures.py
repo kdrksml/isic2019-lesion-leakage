@@ -5,6 +5,7 @@ audit. Nothing is typed in by hand. Figures are drawn close to their printed wid
 close to the sizes on the page. Run: python make_figures.py  (writes into ../figures)
 """
 
+from contextlib import contextmanager
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -138,6 +139,31 @@ def rank_colours(n):
 SMALL = {"font.size": 8, "axes.labelsize": 8.5, "axes.titlesize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8,
          "legend.fontsize": 8}
 
+# Figures 4 and 5: colour-blind-safe Okabe-Ito colours, regular font weight and a light grid
+MODERN = {"TIDE": ["#0072B2"] * 8, "P1C": "#D55E00", "P2C": "#0072B2", "TEXT": "#222222", "MUTED": "#555555",
+          "GRID": "#E6E6E6", "REF": "#999999"}
+MODERN_RC = {"font.weight": "normal", "axes.labelweight": "normal", "axes.titleweight": "normal",
+             "mathtext.rm": "Arial", "mathtext.bf": "Arial:bold", "axes.edgecolor": "#555555", "axes.linewidth": 0.6,
+             "xtick.color": "#555555", "ytick.color": "#555555", "text.color": "#222222", "axes.labelcolor": "#222222",
+             "xtick.labelcolor": "#222222", "ytick.labelcolor": "#222222", "grid.color": "#E6E6E6",
+             "grid.linewidth": 0.6}
+
+
+@contextmanager
+def modern_style():
+    saved = {k: globals()[k] for k in MODERN}
+    globals().update(MODERN)
+    try:
+        with plt.rc_context(MODERN_RC):
+            yield
+    finally:
+        globals().update(saved)
+
+
+REF_RUN = "B3_ConvNeXtV2T_GLC"                     # reference model: ConvNeXtV2-T, shared recipe + GLC
+REF_LABEL = dict(fd.MAIN_MODELS)[REF_RUN]
+REF_INDEX = [r for r, _ in fd.MAIN_MODELS].index(REF_RUN)
+
 
 @plt.rc_context(SMALL)
 def fig_leakage():
@@ -169,15 +195,17 @@ def fig_leakage():
     ax = axes[1]
     dose, counts = dose_standardised()
     xs = np.arange(dose.shape[1])
-    for _, row in dose.iterrows():
-        ax.plot(xs, row.values, color=P1C, alpha=0.18, lw=0.9, zorder=2)
-    mean = dose.mean().values
-    ax.plot(xs, mean, color=P1C, lw=2.2, marker="o", ms=6.5, mfc=P1C, mec="white", mew=1.2, zorder=4,
-            label="P1 models, mean of ten")
-    for xi, v in zip(xs, mean):
+    for label, row in dose.iterrows():                 # thin lines: the other nine models
+        if label != REF_LABEL:
+            ax.plot(xs, row.values, color=P1C, alpha=0.18, lw=0.9, zorder=2)
+    ref = dose.loc[REF_LABEL].values
+    ax.plot(xs, ref, color=P1C, lw=2.2, marker="o", ms=6.5, mfc=P1C, mec="white", mew=1.2, zorder=4,
+            label="P1, reference model")
+    ax.plot([], [], color=P1C, alpha=0.35, lw=0.9, label="P1, other nine models")
+    for xi, v in zip(xs, ref):
         ax.text(xi, v + 0.02, f"{v:.3f}", ha="center", va="bottom", fontsize=8, zorder=5,
                 bbox=dict(facecolor="white", edgecolor="none", pad=0.8, alpha=0.9))
-    ax.axhline(p2_internal_accuracy(), color=P2C, ls=(0, (5, 3)), lw=1.3, zorder=3, label="P2 internal test")
+    ax.axhline(p2_internal_accuracy(), color=P2C, ls=(0, (5, 3)), lw=1.3, zorder=3, label="P2 internal test, reference model")
     ax.set_xticks(xs, [f"{c}\n(n = {num(n)})" for c, n in zip(dose.columns, counts.values)])
     ax.tick_params(axis="x", labelsize=7.5)
     ax.set_xlim(-0.4, xs[-1] + 0.4)
@@ -208,9 +236,9 @@ def dose_standardised():
 
 
 def p2_internal_accuracy():
+    """Lesion-level internal accuracy of the reference model, mean over its three training seeds."""
     ev = fd.evaluation()
-    return float(np.mean([ev[(ev.protocol == "lesion") & (ev.name == r) & (ev.testset == "test")].accuracy.mean()
-                          for r, _ in fd.MAIN_MODELS]))
+    return float(ev[(ev.protocol == "lesion") & (ev.name == REF_RUN) & (ev.testset == "test")].accuracy.mean())
 
 
 # ---------------------------------------------------------------- common test images and per-class inflation
@@ -240,11 +268,12 @@ def fig_common():
     width = 0.38
     for i, part in enumerate(("leaked", "unleaked")):
         for j, (prot, col) in enumerate((("P1", P1C), ("P2", P2C))):
-            vals = np.array(shared[prot][part])
+            vals = np.array(shared[prot][part])            # one value per main model, seed 42
+            ref = vals[REF_INDEX]                           # bar: reference model, whiskers: range over the ten
             xpos = i + (j - 0.5) * (width + 0.04)
-            ax.bar(xpos, vals.mean(), width, color=col, zorder=2, label=f"{prot} models" if i == 0 else None)
-            ax.errorbar(xpos, vals.mean(), yerr=[[vals.mean() - vals.min()], [vals.max() - vals.mean()]], **whisker)
-            ax.text(xpos, vals.max() + 0.025, f"{vals.mean():.3f}", ha="center", fontsize=8)
+            ax.bar(xpos, ref, width, color=col, zorder=2, label=prot if i == 0 else None)
+            ax.errorbar(xpos, ref, yerr=[[ref - vals.min()], [vals.max() - ref]], **whisker)
+            ax.text(xpos, vals.max() + 0.025, f"{ref:.3f}", ha="center", fontsize=8)
     ax.set_xticks([0, 1], [f"Leaked\n(n = {shared['n_leaked']})", f"Not leaked\n(n = {shared['n_unleaked']})"])
     ax.set_ylabel("Accuracy on the common images")
     ax.set_ylim(0, 1.2)
@@ -291,7 +320,8 @@ def fig_estimate_vs_official():
     for gi, (gname, g) in enumerate(groups):
         if gi:
             y -= 0.6
-        ax.text(0.455, y + 0.05, gname, fontsize=9, fontstyle="italic", color=MUTED, va="bottom")
+        ax.text(0.452, y + 0.05, gname.upper(), fontsize=7.5, color=MUTED, va="bottom")
+        ax.plot([0.452, 0.90], [y + 0.0, y + 0.0], color=GRID, lw=0.8, zorder=0, clip_on=False)
         y -= 0.75
         for _, r in g.iterrows():
             for prot, col, dy in (("P1", p1c, 0.18), ("P2", P2C, -0.18)):
@@ -322,7 +352,8 @@ if __name__ == "__main__":
     fig_examples()
     fig_dataset()
     classic_figures.fig_design(OUT)
-    fig_leakage()
-    fig_common()
+    with modern_style():
+        fig_leakage()
+        fig_common()
     fig_estimate_vs_official()
     classic_figures.fig_confusion(OUT)
