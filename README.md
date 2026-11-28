@@ -3,7 +3,7 @@
 Code and data for the paper
 
 > Kesimal, K.; Özcan, H. Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion
-> Classification: A Paired Evaluation on ISIC 2019. *Applied Sciences* **2026** (in press).
+> Classification: A Paired Evaluation on ISIC 2019.
 
 The paper trains the same ten models under an image-level and a lesion-level split of the ISIC 2019 training set and
 scores both on the official ISIC 2019 test set. This repository contains everything needed to check the reported
@@ -247,20 +247,3 @@ When the data are used, please cite:
 
 The derived tables and predictions in `resources/`, `audit/` and `results/` are released under CC BY-NC 4.0, and the
 code under the MIT licence.
-
-## Citation
-
-If you use the groups, partitions, predictions or code, please cite the paper:
-
-```bibtex
-@article{kesimal2026leakage,
-  author  = {Kesimal, Kadir and {\"O}zcan, Hikmetcan},
-  title   = {Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion Classification:
-             A Paired Evaluation on {ISIC} 2019},
-  journal = {Applied Sciences},
-  year    = {2026},
-  note    = {In press}
-}
-```
-
-Volume, article number and DOI will be added on publication.
