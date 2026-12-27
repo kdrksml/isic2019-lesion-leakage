@@ -4,7 +4,7 @@
 [![Code: MIT](https://img.shields.io/badge/Code-MIT-green)](LICENSE)
 [![Data: CC BY-NC 4.0](https://img.shields.io/badge/Data-CC%20BY--NC%204.0-lightgrey)](LICENSE-DATA.md)
 
-Code and data for the open-access paper
+Official code and data for the open-access paper
 
 > Kesimal, K.; Özcan, H. Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion
 > Classification: A Paired Evaluation on ISIC 2019. *Appl. Sci.* **2026**, *16*, 11866.
