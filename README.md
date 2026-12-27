@@ -1,9 +1,16 @@
 # Same-lesion leakage in ISIC 2019: a paired evaluation
 
-Code and data for the paper
+[![Paper](https://img.shields.io/badge/Paper-Applied%20Sciences-blue)](https://doi.org/10.3390/app162311866)
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-green)](LICENSE)
+[![Data: CC BY-NC 4.0](https://img.shields.io/badge/Data-CC%20BY--NC%204.0-lightgrey)](LICENSE-DATA.md)
+
+Code and data for the open-access paper
 
 > Kesimal, K.; Özcan, H. Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion
-> Classification: A Paired Evaluation on ISIC 2019.
+> Classification: A Paired Evaluation on ISIC 2019. *Appl. Sci.* **2026**, *16*, 11866.
+> https://doi.org/10.3390/app162311866
+
+If you use the groups, partitions, predictions or code, please [cite the paper](#citation).
 
 The paper trains the same ten models under an image-level and a lesion-level split of the ISIC 2019 training set and
 scores both on the official ISIC 2019 test set. This repository contains everything needed to check the reported
@@ -34,6 +41,23 @@ The analysis scripts were tested with Python 3.12. `verify_results.py` reads the
 scripts, so it runs after them. It ends with a line such as
 `355 checks, 355 passed, 0 failed` and writes every check with the reported
 and the recomputed value to `analysis/output/verification.csv`.
+
+## Citation
+
+```bibtex
+@article{kesimal2026leakage,
+  author  = {Kesimal, Kadir and {\"O}zcan, Hikmetcan},
+  title   = {Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion Classification: A Paired Evaluation on {ISIC} 2019},
+  journal = {Applied Sciences},
+  year    = {2026},
+  volume  = {16},
+  number  = {23},
+  pages   = {11866},
+  doi     = {10.3390/app162311866}
+}
+```
+
+Please also cite the ISIC 2019 source datasets listed under [Data and licences](#data-and-licences).
 
 ## Study design in brief
 
@@ -245,5 +269,5 @@ When the data are used, please cite:
    Carrera, C.; Barreiro, A.; Helba, B.; Puig, S.; Vilaplana, V.; Malvehy, J. BCN20000: Dermoscopic lesions in the wild.
    *Sci. Data* **2024**, 11, 641. https://doi.org/10.1038/s41597-024-03387-w
 
-The derived tables and predictions in `resources/`, `audit/` and `results/` are released under CC BY-NC 4.0, and the
-code under the MIT licence.
+The derived tables and predictions in `resources/`, `audit/` and `results/` are released under CC BY-NC 4.0
+([LICENSE-DATA.md](LICENSE-DATA.md)), and the code under the MIT licence ([LICENSE](LICENSE)).

@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use the groups, partitions, predictions or code, please cite the paper."
+title: "Same-lesion leakage in ISIC 2019: a paired evaluation"
+type: software
+repository-code: "https://github.com/kdrksml/isic2019-lesion-leakage"
+license: MIT
+authors: &authors
+  - family-names: Kesimal
+    given-names: Kadir
+    orcid: "https://orcid.org/0009-0002-3750-7190"
+  - family-names: Özcan
+    given-names: Hikmetcan
+    orcid: "https://orcid.org/0000-0002-7146-203X"
+preferred-citation:
+  type: article
+  title: "Quantifying Performance Inflation from Same-Lesion Data Leakage in Skin Lesion Classification: A Paired Evaluation on ISIC 2019"
+  authors: *authors
+  journal: "Applied Sciences"
+  year: 2026
+  month: 11
+  volume: 16
+  issue: 23
+  start: 11866
+  doi: 10.3390/app162311866
+  url: "https://doi.org/10.3390/app162311866"
